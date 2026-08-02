@@ -1,0 +1,9 @@
+{
+  "name": "iron-horizon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IRON HORIZON — arcade space shooter with a shared world leaderboard",
+  "dependencies": {
+    "@upstash/redis": "^1.35.0"
+  }
+}

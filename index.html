@@ -266,13 +266,47 @@ let scores = [];          // [{ name, score }]  — starts empty, as chosen
 let playerName = '';
 let lastRank = -1;        // index of the run just submitted, for highlighting
 
+let boardOnline = false;   // true once /api/scores answers — false means local-only
+
+/* Ask our own API for the world board. If there's no server to talk to —
+   offline, or the file was opened straight off the desktop — we simply stay
+   in local mode and the player never sees an error. */
+function fetchBoard(){
+  fetch('/api/scores', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if (!j || !Array.isArray(j.scores)) return;
+      scores = j.scores.slice(0, BOARD_SIZE);
+      boardOnline = true;
+    })
+    .catch(() => {});
+}
+fetchBoard();
+
 function submitScore(){
   if (!playerName) { lastRank = -1; return; }
   const entry = { name: playerName, score: score };
+
+  // insert locally first so the board appears instantly, online or not
   scores.push(entry);
   scores.sort((a,b) => b.score - a.score);
   scores = scores.slice(0, BOARD_SIZE);
   lastRank = scores.indexOf(entry);
+
+  if (!boardOnline) return;
+
+  fetch('/api/scores', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: entry.name, score: entry.score }),
+  })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if (!j || !Array.isArray(j.scores)) return;
+      scores = j.scores.slice(0, BOARD_SIZE);              // the server is the authority
+      lastRank = scores.findIndex(s => s.name === entry.name && s.score === entry.score);
+    })
+    .catch(() => {});
 }
 
 function newPlayer(){
@@ -1053,7 +1087,10 @@ function drawBoard(y, highlight){
   glow(t.accent, 12); ctx.fillStyle = t.accent;
   ctx.fillText('—  T O P   P I L O T S  —', W/2, y);
   noGlow();
-  let yy = y + 28;
+  ctx.font = '9px "Courier New", monospace';
+  ctx.fillStyle = boardOnline ? t.accent2 : t.dim;
+  ctx.fillText(boardOnline ? 'GLOBAL — EVERYONE WHO PLAYS' : 'THIS DEVICE ONLY', W/2, y + 15);
+  let yy = y + 36;
   if (scores.length === 0){
     ctx.font = 'italic 12px "Courier New", monospace';
     ctx.fillStyle = t.dim;
